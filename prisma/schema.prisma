@@ -1,0 +1,129 @@
+// Prisma Schema for Aurelia Bank
+// Full production-ready banking database
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User authentication and profile
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String    // bcrypt hashed
+  firstName     String
+  lastName      String
+  phone         String?
+  address       String?
+  city          String?
+  state         String?
+  zipCode       String?
+  dateOfBirth   DateTime?
+  isActive      Boolean   @default(true)
+  isAdmin       Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  lastLoginAt   DateTime?
+  
+  // Relations
+  accounts      Account[]
+  sessions      Session[]
+  
+  @@index([email])
+}
+
+// User sessions for JWT authentication
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([token])
+}
+
+// Bank accounts (checking, savings, etc.)
+model Account {
+  id              String    @id @default(uuid())
+  userId          String
+  accountNumber   String    @unique
+  accountType     String    // "checking", "savings", "investment"
+  accountName     String
+  balance         Float     @default(0)
+  currency        String    @default("USD")
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  // Relations
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactionsFrom    Transaction[] @relation("FromAccount")
+  transactionsTo      Transaction[] @relation("ToAccount")
+  
+  @@index([userId])
+  @@index([accountNumber])
+}
+
+// Financial transactions
+model Transaction {
+  id              String    @id @default(uuid())
+  fromAccountId   String?   // null for deposits
+  toAccountId     String?   // null for withdrawals
+  type            String    // "deposit", "withdrawal", "transfer"
+  amount          Float
+  balanceBefore   Float     // for audit trail
+  balanceAfter    Float     // for audit trail
+  description     String?
+  reference       String?   // transaction reference number
+  status          String    @default("completed") // "pending", "completed", "failed"
+  createdAt       DateTime  @default(now())
+  
+  // Relations
+  fromAccount     Account?  @relation("FromAccount", fields: [fromAccountId], references: [id])
+  toAccount       Account?  @relation("ToAccount", fields: [toAccountId], references: [id])
+  
+  @@index([fromAccountId])
+  @@index([toAccountId])
+  @@index([createdAt])
+  @@index([type])
+}
+
+// Cards (debit/credit) - for future expansion
+model Card {
+  id              String    @id @default(uuid())
+  accountId       String
+  cardNumber      String    @unique  // last 4 digits stored
+  cardType        String    // "debit", "credit"
+  cardNetwork     String    // "visa", "mastercard"
+  expiryMonth     Int
+  expiryYear      Int
+  cvv             String    // encrypted
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  
+  @@index([accountId])
+}
+
+// Loans - for future expansion
+model Loan {
+  id              String    @id @default(uuid())
+  userId          String
+  loanType        String    // "personal", "mortgage", "auto"
+  amount          Float
+  interestRate    Float
+  term            Int       // months
+  monthlyPayment  Float
+  remainingBalance Float
+  status          String    // "pending", "approved", "active", "paid"
+  createdAt       DateTime  @default(now())
+  
+  @@index([userId])
+}
